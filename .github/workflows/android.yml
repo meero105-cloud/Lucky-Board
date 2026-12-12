@@ -45,10 +45,11 @@ jobs:
           --iconBackgroundColor '#0c1322' --iconBackgroundColorDark '#0c1322'
           --splashBackgroundColor '#0c1322' --splashBackgroundColorDark '#0c1322'
 
-      - name: Set version, signing and links
+      - name: Set version, signing, links and AdMob app ID
         run: npm run android:configure
         env:
           VERSION_CODE: ${{ github.run_number }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
 
       - name: Copy web files into the app
         run: npx cap sync android
