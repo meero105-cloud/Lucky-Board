@@ -10,12 +10,16 @@
     --bg: #0c1322; --panel: #141d31; --panel2: #1b263f; --line: #28344f;
     --fg: #e8edf6; --muted: #8f9bb4; --accent: #f3b23a; --good: #4cc38a; --bad: #e5675f;
     --b1: #f6c443; --b2: #4f8ff0; --b3: #ec5a55; --b4: #9aa3b2; --b5: #49c07a;
-    --nav-h: 64px;
+    --nav-h: 64px; --ad-h: 0px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--fg); }
   body { font: 15px/1.5 "Pretendard", "Malgun Gothic", system-ui, -apple-system, sans-serif;
          padding: env(safe-area-inset-top) 0 calc(var(--nav-h) + env(safe-area-inset-bottom)); }
+  /* with a banner the ad sits at the very bottom and the tab bar rides on top of it */
+  body.has-ad { padding-bottom: calc(var(--nav-h) + var(--ad-h)); }
+  body.has-ad nav { bottom: var(--ad-h); padding-bottom: 0; }
+  body.has-ad .toast { bottom: calc(var(--nav-h) + var(--ad-h) + 16px); }
   button { font: inherit; color: inherit; cursor: pointer; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; max-width: 720px; margin: 0 auto; }
   header h1 { margin: 0; font-size: 20px; letter-spacing: .2px; }
@@ -36,6 +40,7 @@
   .ball.sm { width: 26px; height: 26px; font-size: 12px; }
   .ball.lg { width: 42px; height: 42px; font-size: 17px; }
   @media (max-width: 420px) { .ball.lg { width: 37px; height: 37px; font-size: 15px; } .hero .balls { gap: 5px; } }
+  @media (max-width: 380px) { .ball.lg { width: 33px; height: 33px; font-size: 14px; } .hero .balls { gap: 4px; } .hero .plus { margin: 0; } }
   .ball.drop { animation: drop .7s cubic-bezier(.3,1.5,.5,1) both; }
   @keyframes drop { from { transform: translateY(-46px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .ball.drop { animation: none; } }
@@ -185,6 +190,13 @@
       <div class="muted" style="margin-bottom:10px">LuckyWheel에서 굴려 나온 번호를 보내면 여기 '내 번호'에 저장돼요. 저장한 번호를 LuckyWheel로 보내 굴려 볼 수도 있어요.</div>
       <button class="btn" id="openWheel" type="button">LuckyWheel 열기</button>
     </div>
+    <div id="adPrivacyBox" hidden>
+      <h2>광고</h2>
+      <div class="card row between">
+        <div><div>광고 개인정보 설정</div><div class="muted">맞춤 광고 동의를 바꿀 수 있어요</div></div>
+        <button class="btn" id="adPrivacy" type="button">열기</button>
+      </div>
+    </div>
     <h2>데이터</h2>
     <div class="card">
       <div id="dataInfo" class="muted"></div>
@@ -194,7 +206,8 @@
     <div class="card muted" style="line-height:1.7">
       Lucky Board는 6/45 추첨 결과를 보기 쉽게 정리하는 <b>비공식</b> 기록 앱이에요. 복권을 팔거나 구매를 대행하지 않고, 번호를 예측하지 않습니다.
       결과에 오류가 있을 수 있으니 정확한 당첨 여부는 공식 판매처 사이트에서 꼭 확인하세요.
-      저장한 번호와 설정은 이 기기 안에만 보관됩니다.<br>
+      저장한 번호와 설정은 이 기기 안에만 보관됩니다. 앱은 무료이며 화면 아래 광고(Google AdMob)로 운영돼요.<br>
+      <a href="https://meero105-cloud.github.io/luckyboard/privacy/" target="_blank" rel="noopener">개인정보처리방침</a><br>
       데이터 출처: <a href="https://github.com/smok95/lotto" target="_blank" rel="noopener">smok95/lotto</a> 공개 JSON
     </div>
   </section>
@@ -208,6 +221,7 @@
 </nav>
 <div class="toast" id="toast"></div>
 
+<script src="ads-config.js"></script>
 <script src="draws.js"></script>
 <script>
 'use strict';
@@ -299,10 +313,13 @@ function renderMineSum() {
 }
 function renderNext() {
   const r = latest(); if (!r) { $('#next').innerHTML = ''; return; }
-  const next = currentTarget(), t = drawTime(next), left = Math.max(0, t - Date.now());
+  // count down to the next draw that hasn't happened yet (between 20:00 and 20:35 that is still tonight's draw)
+  const now = Date.now();
+  let next = Math.floor((now - FIRST_DRAW) / WEEK) + 1; while (drawTime(next) <= now) next++;
+  const t = drawTime(next), left = Math.max(0, t - now);
   const d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5), m = Math.floor(left % 36e5 / 6e4), sec = Math.floor(left % 6e4 / 1e3);
   const pct = Math.min(100, Math.max(0, 100 - left / WEEK * 100));
-  const pending = next - 1 > r[0];
+  const pending = next - 1 > r[0] && now - drawTime(next - 1) > 20 * 60e3;   // results usually land ~20 min after the draw
   $('#next').innerHTML = `<div class="row between"><div>다음 추첨 <b>${next}회</b></div><div class="muted">토요일 저녁 8시 35분</div></div>
     <div class="cd"><div><b>${d}</b><span>일</span></div><div><b>${h}</b><span>시간</span></div><div><b>${m}</b><span>분</span></div><div><b>${sec}</b><span>초</span></div></div>
     <div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div>` +
@@ -590,6 +607,30 @@ window.addEventListener('hashchange', () => { if (location.hash.includes('n=')) 
 setInterval(() => { if (!document.hidden && $('#tab-draws').classList.contains('on')) renderNext(); }, 1000);
 setInterval(() => { if (!document.hidden) renderMineSum(); }, 60e3);
 sync(false);
+
+// ---------- AdMob banner (app only, and only when a banner ID is set in ads-config.js) ----------
+(async () => {
+  const cfg = window.AD_CONFIG || {}, ads = P.AdMob;
+  if (!cfg.bannerId || !ads || !native) return;
+  try {
+    await ads.initialize({ initializeForTesting: !!cfg.testing });
+    // Google's consent message (EEA, UK, Switzerland). Shows only where required and only once a message is published in AdMob.
+    try {
+      let ci = await ads.requestConsentInfo();
+      if (ci && ci.isConsentFormAvailable && ci.status === 'REQUIRED') ci = await ads.showConsentForm();
+      if (ci && ci.privacyOptionsRequirementStatus === 'REQUIRED') {
+        $('#adPrivacyBox').hidden = false;
+        $('#adPrivacy').addEventListener('click', () => ads.showPrivacyOptionsForm().catch(() => {}));
+      }
+    } catch (e) {}
+    ads.addListener('bannerAdSizeChanged', info => {
+      const h = info && info.height ? info.height : 0;
+      document.documentElement.style.setProperty('--ad-h', h + 'px');
+      document.body.classList.toggle('has-ad', h > 0);
+    });
+    await ads.showBanner({ adId: cfg.bannerId, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0, isTesting: !!cfg.testing });
+  } catch (e) { /* the app works without ads */ }
+})();
 </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Runs in CI after `npx cap add android`. Sets the version and release signing, registers the
+// Runs in CI after `npx cap add android`. Sets the version, release signing and AdMob app ID, registers the
 // luckyboard:// link that LuckyWheel uses to send numbers, and lets the app see whether LuckyWheel is installed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +9,10 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const versionCode = parseInt(process.env.VERSION_CODE || '1', 10);
 const versionName = pkg.version;
 const LUCKYWHEEL_ID = 'com.beatfactory.luckywheel';
+const TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713'; // Google's sample AdMob app ID
+const APP_ID = '';                                              // Lucky Board's AdMob app ID (public: it ships inside the app)
+const admobAppId = process.env.ADMOB_APP_ID || APP_ID || TEST_APP_ID;
+if (admobAppId === TEST_APP_ID) console.warn('No AdMob app ID yet: using Google\'s sample app ID (test ads only, no revenue).');
 
 function patch(file, edits) {
   let text = readFileSync(file, 'utf8');
@@ -71,7 +75,7 @@ patch(join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), [
   [/(<\/intent-filter>)/, `$1${deepLink}`, 'MainActivity intent filter'],
   [/(\s*)<application/, `\n${queries}$1<application`, 'application tag'],
   // Google code scanner (ticket QR): Play services shows the camera UI, so the app needs no camera permission
-  [/<application([^>]*)>/, '<application$1>\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />', 'barcode scanner module'],
+  [/<application([^>]*)>/, `<application$1>\n        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}"/>`, 'barcode scanner module'],
   [/(<\/manifest>)/, '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n$1', 'manifest end']
 ]);
 
