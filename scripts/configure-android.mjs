@@ -10,7 +10,7 @@ const versionCode = parseInt(process.env.VERSION_CODE || '1', 10);
 const versionName = pkg.version;
 const LUCKYWHEEL_ID = 'com.beatfactory.luckywheel';
 const TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713'; // Google's sample AdMob app ID
-const APP_ID = '';                                              // Lucky Board's AdMob app ID (public: it ships inside the app)
+const APP_ID = 'ca-app-pub-7814207540077402~9044202068';                                            // Lucky Board's AdMob app ID (public: it ships inside the app)
 const admobAppId = process.env.ADMOB_APP_ID || APP_ID || TEST_APP_ID;
 if (admobAppId === TEST_APP_ID) console.warn('No AdMob app ID yet: using Google\'s sample app ID (test ads only, no revenue).');
 
