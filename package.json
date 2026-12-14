@@ -1,6 +1,6 @@
 {
   "name": "lucky-board",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Lucky Board: 6/45 당첨번호 기록과 내 번호 확인 (LuckyWheel 연동)",
   "scripts": {
