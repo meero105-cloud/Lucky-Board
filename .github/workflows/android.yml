@@ -69,6 +69,9 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon bundleRelease assembleRelease
 
+      - name: Check 16 KB page alignment
+        run: python3 scripts/check-16kb.py
+
       - uses: actions/upload-artifact@v4
         with:
           name: luckyboard-build-${{ github.run_number }}

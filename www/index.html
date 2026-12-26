@@ -113,12 +113,25 @@
   .empty { text-align: center; color: var(--muted); padding: 22px 8px; }
   a { color: var(--accent); }
   .x { border: 0; background: none; color: var(--muted); padding: 4px 6px; font-size: 18px; line-height: 1; }
+  #help { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font-weight: 700; margin-left: 10px; }
+  /* first-run guide */
+  .tour { position: fixed; inset: 0; z-index: 20; }
+  .tour.solo { background: rgba(6,10,18,.8); }
+  .tour-spot { position: fixed; border: 2px solid var(--accent); border-radius: 14px; pointer-events: none;
+               box-shadow: 0 0 0 9999px rgba(6,10,18,.76); transition: top .2s, left .2s, width .2s, height .2s; }
+  .tour-card { position: fixed; width: min(340px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line);
+               border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .tour-card h3 { margin: 0; font-size: 18px; color: var(--accent); }
+  .tour-card p { margin: 0; font-size: 14px; line-height: 1.55; }
+  .tour-foot { display: flex; align-items: center; gap: 8px; }
+  .tour-foot .step { margin-right: auto; color: var(--muted); font-size: 12px; }
+  .tour-foot .skip { border: 0; background: none; color: var(--muted); padding: 8px 4px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Lucky <span>Board</span></h1>
-  <button id="sync" type="button" title="새로고침">불러오는 중…</button>
+  <div class="row" style="flex-wrap:nowrap;gap:0"><button id="sync" type="button" title="새로고침">불러오는 중…</button><button id="help" type="button" aria-label="사용법 보기">?</button></div>
 </header>
 
 <main>
@@ -197,6 +210,11 @@
         <button class="btn" id="adPrivacy" type="button">열기</button>
       </div>
     </div>
+    <h2>도움말</h2>
+    <div class="card">
+      <div class="row between"><div><div>사용법 다시 보기</div><div class="muted">처음 화면 안내를 다시 보여 드려요</div></div><button class="btn" id="tourAgain" type="button">보기</button></div>
+      <div class="row between" style="margin-top:12px"><div><div>앱 평가하기</div><div class="muted">Google Play에 별점과 의견을 남겨 주세요</div></div><button class="btn" id="rateApp" type="button">평가</button></div>
+    </div>
     <h2>데이터</h2>
     <div class="card">
       <div id="dataInfo" class="muted"></div>
@@ -220,6 +238,19 @@
   <button type="button" data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>설정</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
+  <div class="tour-spot" id="tourSpot"></div>
+  <div class="tour-card" id="tourCard">
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-foot">
+      <span class="step" id="tourStep"></span>
+      <button class="skip" id="tourSkip" type="button">건너뛰기</button>
+      <button class="btn" id="tourBack" type="button">이전</button>
+      <button class="btn primary" id="tourNext" type="button">다음</button>
+    </div>
+  </div>
+</div>
 
 <script src="ads-config.js"></script>
 <script src="draws.js"></script>
@@ -234,6 +265,8 @@ const FIRST_DRAW = Date.UTC(2002, 11, 7, 11, 35);       // draw 1: 2002-12-07 20
 const WEEK = 7 * 864e5;
 const SALES_CLOSE = 35 * 60e3;                          // sales stop 20:00 KST, 35 min before the draw
 const NOTIFY_ID = 645;
+const BOARD_ID = 'com.beatfactory.luckyboard';
+const TOUR_KEY = 'luckyboard.tourSeen.v1';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -549,7 +582,9 @@ async function scanTicket() {
 }
 
 // ---------- navigation ----------
+let curTab = 'draws';
 function go(tab) {
+  curTab = tab;
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
   window.scrollTo(0, 0);
@@ -595,6 +630,71 @@ $('#scanBtn').addEventListener('click', scanTicket);
 $('#mineSum').addEventListener('click', e => { if (e.target.closest('[data-scan]')) scanTicket(); else if (e.target.closest('[data-go]')) go('mine'); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderLatest(); if (Date.now() - S.lastSync > 30 * 60e3) sync(false); } });
 
+// ---------- first-run guide (replay with ? or Settings) ----------
+const TOUR = [
+  { t: 'Lucky Board', b: '매주 6/45 추첨 결과를 정리하고, 저장한 내 번호가 몇 등인지 알아서 확인해 주는 기록 앱이에요. 복권 판매처와 관계없는 비공식 앱이에요.' },
+  { el: '#latest', tab: 'draws', t: '이번 주 당첨번호', b: '가장 최근 회차의 당첨번호와 보너스 번호, 1등 당첨자 수와 당첨금이에요. 아래로 내리면 1회부터 모든 회차를 찾아볼 수 있어요.' },
+  { el: '#mineSum', tab: 'draws', t: '내 번호 확인', b: '저장한 번호의 결과가 여기 나와요. 용지 QR을 스캔하거나 "내 번호" 탭에서 6개를 골라 저장하면, 추첨이 끝난 뒤 등수를 자동으로 보여 드려요.' },
+  { el: '#next', tab: 'draws', t: '다음 추첨까지', b: '다음 추첨까지 남은 시간이에요. 설정 탭에서 토요일 밤 결과 확인 알림을 켤 수 있어요.' },
+  { el: 'nav button[data-tab="stats"]', t: '번호 통계', b: '많이 나온 번호, 적게 나온 번호, 오래 안 나온 번호를 전체 또는 최근 회차 기준으로 볼 수 있어요.' },
+  { el: '#help', t: '언제든 다시 보기', b: '? 버튼이나 설정 탭에서 이 안내를 다시 볼 수 있어요. 앱 평가도 설정 탭에 있어요.' }
+];
+let tourAt = -1;
+function placeTour() {
+  if (tourAt < 0) return;
+  const st = TOUR[tourAt], spot = $('#tourSpot'), card = $('#tourCard'), box = $('#tour');
+  const el = st.el && $(st.el), vw = innerWidth, vh = innerHeight, cw = card.offsetWidth, ch = card.offsetHeight;
+  box.classList.toggle('solo', !el); spot.hidden = !el;
+  if (!el) { card.style.left = Math.max(16, (vw - cw) / 2) + 'px'; card.style.top = Math.max(16, (vh - ch) / 2) + 'px'; return; }
+  const r = el.getBoundingClientRect(), pad = 6;
+  const top = Math.max(4, r.top - pad), bottom = Math.min(vh - 4, r.bottom + pad);
+  Object.assign(spot.style, { left: (r.left - pad) + 'px', top: top + 'px', width: (r.width + pad * 2) + 'px', height: Math.max(0, bottom - top) + 'px' });
+  let y = bottom + 12 + ch <= vh - 8 ? bottom + 12 : top - 12 - ch;
+  if (y < 8) y = Math.max(8, vh - ch - 16);
+  const x = Math.min(Math.max(16, r.left + r.width / 2 - cw / 2), vw - cw - 16);
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+}
+function showTour(i) {
+  tourAt = i;
+  const st = TOUR[i];
+  if (st.tab && curTab !== st.tab) go(st.tab);
+  $('#tourTitle').textContent = st.t; $('#tourBody').textContent = st.b;
+  $('#tourStep').textContent = `${i + 1} / ${TOUR.length}`;
+  $('#tourBack').hidden = i === 0;
+  $('#tourSkip').hidden = i === TOUR.length - 1;
+  $('#tourNext').textContent = i === TOUR.length - 1 ? '시작하기' : '다음';
+  $('#tour').hidden = false;
+  const el = st.el && $(st.el);
+  if (el && el.closest('main')) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+  requestAnimationFrame(placeTour);
+  $('#tourNext').focus();
+}
+function endTour() {
+  tourAt = -1; $('#tour').hidden = true;
+  try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+}
+$('#tourNext').addEventListener('click', () => tourAt >= TOUR.length - 1 ? endTour() : showTour(tourAt + 1));
+$('#tourBack').addEventListener('click', () => tourAt > 0 && showTour(tourAt - 1));
+$('#tourSkip').addEventListener('click', endTour);
+$('#help').addEventListener('click', () => showTour(0));
+$('#tourAgain').addEventListener('click', () => showTour(0));
+addEventListener('resize', placeTour);
+addEventListener('scroll', placeTour, { passive: true });
+
+// ---------- rate the app: Play Store app if present, else the web listing ----------
+$('#rateApp').addEventListener('click', async () => {
+  const AL = P.AppLauncher;
+  if (native && AL) { try { await AL.openUrl({ url: 'market://details?id=' + BOARD_ID }); return; } catch (e) {} }
+  window.open('https://play.google.com/store/apps/details?id=' + BOARD_ID, '_blank');
+});
+
+// ---------- Android back button: guide first, then back to the first tab, then leave ----------
+if (P.App) P.App.addListener('backButton', () => {
+  if (tourAt >= 0) endTour();
+  else if (curTab !== 'draws') go('draws');
+  else P.App.exitApp();
+});
+
 // ---------- start ----------
 mergeDraws(); renderAll();
 try { const t = sessionStorage.getItem('luckyboard.tab'); if (t) go(t); } catch (e) {}
@@ -607,6 +707,7 @@ window.addEventListener('hashchange', () => { if (location.hash.includes('n=')) 
 setInterval(() => { if (!document.hidden && $('#tab-draws').classList.contains('on')) renderNext(); }, 1000);
 setInterval(() => { if (!document.hidden) renderMineSum(); }, 60e3);
 sync(false);
+{ let seen = false; try { seen = localStorage.getItem(TOUR_KEY) === '1'; } catch (e) {} if (!seen) setTimeout(() => showTour(0), 300); }
 
 // ---------- AdMob banner (app only, and only when a banner ID is set in ads-config.js) ----------
 (async () => {

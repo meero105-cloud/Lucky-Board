@@ -39,7 +39,10 @@ patch(join(root, 'android', 'app', 'build.gradle'), [
   [/versionCode\s+\d+/, `versionCode ${versionCode}`, 'versionCode'],
   [/versionName\s+"[^"]*"/, `versionName "${versionName}"`, 'versionName'],
   [/(\n(\s*))buildTypes\s*\{/, (m, nl) => nl + signing.join(nl) + nl + 'buildTypes {', 'buildTypes'],
-  [/(buildTypes\s*\{\s*release\s*\{)/, '$1\n            signingConfig signingConfigs.release', 'release build type']
+  [/(buildTypes\s*\{\s*release\s*\{)/, '$1\n            signingConfig signingConfigs.release', 'release build type'],
+  // Shrink and obfuscate release code with R8 (Play flags builds whose DEX code is not optimized).
+  [/minifyEnabled\s+false/, 'minifyEnabled true\n            shrinkResources true', 'minifyEnabled'],
+  [/getDefaultProguardFile\('proguard-android\.txt'\)/, "getDefaultProguardFile('proguard-android-optimize.txt')", 'proguard defaults']
 ]);
 
 const deepLink = [
@@ -67,7 +70,9 @@ const queries = [
 patch(join(root, 'android', 'variables.gradle'), [
   [/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24', 'minSdkVersion'],
   [/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 36', 'compileSdkVersion'],
-  [/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36', 'targetSdkVersion']
+  [/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36', 'targetSdkVersion'],
+  // CameraX 1.1 (pulled in by the barcode plugin) ships native code that is not 16 KB page aligned; 1.4 is.
+  [/(\n\}\s*)$/, "\n    androidxCameraCamera2Version = '1.4.2'\n    androidxCameraCoreVersion = '1.4.2'\n    androidxCameraLifecycleVersion = '1.4.2'\n    androidxCameraViewVersion = '1.4.2'\n    mlkitBarcodeScanningVersion = '17.3.0'$1", 'camera versions']
 ]);
 
 patch(join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml'), [
